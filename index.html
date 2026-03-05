@@ -1,0 +1,1563 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>SignLearn — Aprende Lengua de Señas</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link href="https://fonts.googleapis.com/css2?family=Syne:wght@400;600;700;800&family=DM+Sans:ital,wght@0,300;0,400;0,500;1,300&display=swap" rel="stylesheet">
+  <style>
+    /* ===== RESET & TOKENS ===== */
+    *, *::before, *::after { margin: 0; padding: 0; box-sizing: border-box; }
+
+    :root {
+      --ink:       #0f0e17;
+      --paper:     #fffcf7;
+      --cream:     #f5f0e8;
+      --accent:    #ff5c35;
+      --accent2:   #2d6a4f;
+      --muted:     #7c7c8a;
+      --card-bg:   #ffffff;
+      --border:    rgba(15,14,23,.1);
+      --correct:   #2d6a4f;
+      --wrong:     #c1121f;
+      --shadow:    0 2px 12px rgba(15,14,23,.08), 0 0 0 1px rgba(15,14,23,.05);
+      --radius:    14px;
+      --font-head: 'Syne', sans-serif;
+      --font-body: 'DM Sans', sans-serif;
+      --header-bg: rgba(255,252,247,.92);
+    }
+
+    /* ── DARK MODE (via class on <html>) ── */
+    html.dark {
+      --ink:       #eeeef2;
+      --paper:     #12111a;
+      --cream:     #1c1b27;
+      --card-bg:   #201f2e;
+      --border:    rgba(255,255,255,.1);
+      --muted:     #8888a0;
+      --correct:   #52b788;
+      --wrong:     #e07a5f;
+      --shadow:    0 2px 16px rgba(0,0,0,.4), 0 0 0 1px rgba(255,255,255,.05);
+      --header-bg: rgba(18,17,26,.92);
+    }
+
+    body {
+      font-family: var(--font-body);
+      background: var(--paper);
+      color: var(--ink);
+      min-height: 100vh;
+      display: grid;
+      grid-template-rows: auto 1fr;
+    }
+
+    /* ===== HEADER ===== */
+    .site-header {
+      padding: 18px 32px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      border-bottom: 1px solid var(--border);
+      position: sticky;
+      top: 0;
+      background: var(--header-bg);
+      backdrop-filter: blur(12px);
+      z-index: 100;
+    }
+
+    .logo {
+      font-family: var(--font-head);
+      font-weight: 800;
+      font-size: 20px;
+      letter-spacing: -0.5px;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+    .logo-dot { color: var(--accent); }
+    .logo-badge {
+      background: var(--accent);
+      color: #fff;
+      font-size: 9px;
+      font-weight: 700;
+      letter-spacing: 1px;
+      text-transform: uppercase;
+      padding: 2px 6px;
+      border-radius: 4px;
+      font-family: var(--font-body);
+    }
+
+    .header-status {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      font-size: 13px;
+      color: var(--muted);
+    }
+    .status-dot {
+      width: 7px; height: 7px;
+      border-radius: 50%;
+      background: #aaa;
+      transition: background .3s;
+    }
+    .status-dot.loading { background: #f4a261; animation: pulse .8s ease-in-out infinite alternate; }
+    .status-dot.ready   { background: var(--accent2); }
+    .status-dot.active  { background: var(--accent); animation: pulse .6s ease-in-out infinite alternate; }
+    .status-dot.error   { background: var(--wrong); }
+    @keyframes pulse { to { opacity: .4; } }
+
+    /* ===== MAIN LAYOUT ===== */
+    .main-layout {
+      display: grid;
+      grid-template-columns: 320px 1fr 280px;
+      gap: 0;
+      height: calc(100vh - 57px);
+      overflow: hidden;
+    }
+
+    /* ===== SIDEBAR LEFT ===== */
+    .sidebar-left {
+      border-right: 1px solid var(--border);
+      display: flex;
+      flex-direction: column;
+      overflow: hidden;
+    }
+
+    .sidebar-section {
+      padding: 20px;
+      border-bottom: 1px solid var(--border);
+    }
+
+    .sidebar-label {
+      font-family: var(--font-head);
+      font-size: 10px;
+      font-weight: 700;
+      letter-spacing: 2px;
+      text-transform: uppercase;
+      color: var(--muted);
+      margin-bottom: 12px;
+    }
+
+    /* ===== SIGN LIBRARY ===== */
+    .sign-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 8px;
+      padding: 16px;
+      overflow-y: auto;
+      flex: 1;
+    }
+
+    .sign-card {
+      background: var(--cream);
+      border: 1.5px solid transparent;
+      border-radius: 10px;
+      padding: 14px 10px;
+      cursor: pointer;
+      transition: all .2s;
+      text-align: center;
+      position: relative;
+      overflow: hidden;
+    }
+    .sign-card::before {
+      content: '';
+      position: absolute;
+      inset: 0;
+      background: var(--accent);
+      opacity: 0;
+      transition: opacity .2s;
+    }
+    .sign-card:hover { border-color: var(--accent); transform: translateY(-1px); }
+    .sign-card:hover::before { opacity: .04; }
+    .sign-card.active {
+      border-color: var(--accent);
+      background: #fff;
+      box-shadow: 0 0 0 3px rgba(255,92,53,.12);
+    }
+    .sign-card .emoji { font-size: 32px; display: block; margin-bottom: 6px; line-height: 1; }
+    .sign-card .sign-name {
+      font-size: 11px;
+      font-weight: 500;
+      line-height: 1.3;
+      color: var(--ink);
+      position: relative;
+    }
+    .sign-card .checkmark {
+      position: absolute;
+      top: 6px; right: 6px;
+      width: 18px; height: 18px;
+      background: var(--accent2);
+      border-radius: 50%;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 10px;
+      color: white;
+      opacity: 0;
+      transition: opacity .3s;
+    }
+    .sign-card.completed .checkmark { opacity: 1; }
+
+    /* ===== CENTER PANEL ===== */
+    .center-panel {
+      display: flex;
+      flex-direction: column;
+      overflow: hidden;
+    }
+
+    .lesson-header {
+      padding: 20px 24px 0;
+      display: flex;
+      align-items: flex-start;
+      justify-content: space-between;
+      gap: 16px;
+    }
+
+    .lesson-nav {
+      display: flex;
+      gap: 6px;
+      flex-shrink: 0;
+      margin-top: 4px;
+    }
+    .nav-btn {
+      width: 32px; height: 32px;
+      border-radius: 8px;
+      border: 1.5px solid var(--border);
+      background: var(--card-bg);
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 14px;
+      color: var(--ink);
+      transition: all .15s;
+    }
+    .nav-btn:hover { border-color: var(--accent); color: var(--accent); }
+
+    .lesson-meta { flex: 1; }
+    .lesson-number {
+      font-size: 11px;
+      font-weight: 600;
+      letter-spacing: 1.5px;
+      text-transform: uppercase;
+      color: var(--accent);
+      margin-bottom: 4px;
+    }
+    .lesson-title {
+      font-family: var(--font-head);
+      font-size: 22px;
+      font-weight: 700;
+      line-height: 1.2;
+      letter-spacing: -0.3px;
+    }
+
+    /* ===== VIDEO AREA ===== */
+    .video-wrapper {
+      flex: 1;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 16px 24px;
+      position: relative;
+      overflow: hidden;
+    }
+
+    .video-frame {
+      position: relative;
+      width: 100%;
+      max-width: 540px;
+      aspect-ratio: 4/3;
+      border-radius: 16px;
+      overflow: hidden;
+      background: var(--ink);
+      box-shadow: 0 8px 32px rgba(15,14,23,.2);
+    }
+
+    .video-frame video,
+    .video-frame canvas {
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+      display: block;
+      transform: scaleX(-1);
+    }
+    .video-frame canvas {
+      position: absolute;
+      top: 0; left: 0;
+      pointer-events: none;
+    }
+
+    .video-placeholder {
+      position: absolute;
+      inset: 0;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 16px;
+      color: rgba(255,255,255,.5);
+      background: #12111a;
+    }
+    .video-placeholder-icon { font-size: 48px; opacity: .4; }
+    .video-placeholder-text { font-size: 14px; text-align: center; line-height: 1.5; max-width: 200px; }
+
+    /* ===== ACCURACY OVERLAY ===== */
+    .accuracy-overlay {
+      position: absolute;
+      top: 12px; right: 12px;
+      background: rgba(0,0,0,.72);
+      backdrop-filter: blur(8px);
+      border-radius: 10px;
+      padding: 8px 12px;
+      text-align: center;
+      min-width: 70px;
+      transition: all .3s;
+      border: 1px solid rgba(255,255,255,.12);
+    }
+    .accuracy-value {
+      font-family: var(--font-head);
+      font-size: 28px;
+      font-weight: 800;
+      color: #fff;
+      line-height: 1;
+      transition: color .3s;
+    }
+    .accuracy-value.correct { color: #52b788; }
+    .accuracy-value.wrong   { color: #e07a5f; }
+    .accuracy-label { font-size: 9px; color: rgba(255,255,255,.5); letter-spacing: 1px; text-transform: uppercase; margin-top: 2px; }
+
+    /* ===== FEEDBACK BAR ===== */
+    .feedback-bar {
+      padding: 12px 24px;
+      border-top: 1px solid var(--border);
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      min-height: 56px;
+    }
+    .feedback-icon { font-size: 22px; flex-shrink: 0; }
+    .feedback-text { font-size: 14px; font-weight: 500; color: var(--muted); flex: 1; }
+    .feedback-text.correct { color: var(--correct); }
+    .feedback-text.wrong   { color: var(--wrong); }
+    .feedback-text.info    { color: var(--ink); }
+
+    /* ===== CAMERA CONTROLS ===== */
+    .camera-controls {
+      padding: 12px 24px 20px;
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+
+    .btn-primary {
+      background: var(--ink);
+      color: var(--paper);
+      border: none;
+      padding: 10px 22px;
+      border-radius: 8px;
+      font-family: var(--font-body);
+      font-size: 14px;
+      font-weight: 500;
+      cursor: pointer;
+      transition: all .2s;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+    .btn-primary:hover:not(:disabled) { background: #2a2933; transform: translateY(-1px); }
+    .btn-primary:disabled { opacity: .35; cursor: not-allowed; }
+
+    .btn-secondary {
+      background: var(--card-bg);
+      color: var(--ink);
+      border: 1.5px solid var(--border);
+      padding: 10px 18px;
+      border-radius: 8px;
+      font-family: var(--font-body);
+      font-size: 14px;
+      font-weight: 400;
+      cursor: pointer;
+      transition: all .2s;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+    .btn-secondary:hover:not(:disabled) { border-color: var(--accent); color: var(--accent); }
+    .btn-secondary:disabled { opacity: .35; cursor: not-allowed; }
+
+    .btn-danger {
+      background: rgba(193,18,31,.08);
+      color: var(--wrong);
+      border: 1.5px solid rgba(193,18,31,.2);
+      padding: 10px 18px;
+      border-radius: 8px;
+      font-family: var(--font-body);
+      font-size: 14px;
+      font-weight: 400;
+      cursor: pointer;
+      transition: all .2s;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+    .btn-danger:hover { background: rgba(193,18,31,.15); }
+    .btn-danger:disabled { opacity: .35; cursor: not-allowed; }
+
+    /* ===== SIDEBAR RIGHT ===== */
+    .sidebar-right {
+      border-left: 1px solid var(--border);
+      display: flex;
+      flex-direction: column;
+      overflow-y: auto;
+    }
+
+    /* ===== EXPLANATION BOX ===== */
+    .explanation-section {
+      padding: 20px;
+      border-bottom: 1px solid var(--border);
+    }
+    .explanation-text {
+      font-size: 13px;
+      line-height: 1.6;
+      color: #4a4a5a;
+    }
+
+    /* ===== STEP TRACKER ===== */
+    .steps-section {
+      padding: 20px;
+      border-bottom: 1px solid var(--border);
+    }
+    .step-list { display: flex; flex-direction: column; gap: 8px; }
+    .step-item {
+      display: flex;
+      align-items: flex-start;
+      gap: 10px;
+      padding: 10px 12px;
+      border-radius: 10px;
+      border: 1.5px solid transparent;
+      transition: all .3s;
+      background: var(--cream);
+    }
+    .step-item.active {
+      background: #fff;
+      border-color: var(--accent);
+      box-shadow: 0 0 0 3px rgba(255,92,53,.08);
+    }
+    .step-item.done {
+      background: rgba(45,106,79,.06);
+      border-color: rgba(45,106,79,.2);
+    }
+    .step-num {
+      width: 22px; height: 22px;
+      border-radius: 50%;
+      background: rgba(15,14,23,.08);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 11px;
+      font-weight: 700;
+      flex-shrink: 0;
+      margin-top: 1px;
+      transition: all .3s;
+    }
+    .step-item.active .step-num { background: var(--accent); color: white; }
+    .step-item.done  .step-num { background: var(--accent2); color: white; }
+    .step-text { font-size: 12px; line-height: 1.5; color: var(--muted); }
+    .step-item.active .step-text { color: var(--ink); font-weight: 500; }
+    .step-item.done  .step-text { color: var(--accent2); }
+
+    /* ===== SUBTITLES PANEL ===== */
+    .subtitles-section {
+      padding: 20px;
+      border-bottom: 1px solid var(--border);
+    }
+
+    .subtitles-box {
+      background: var(--ink);
+      border-radius: 10px;
+      padding: 14px;
+      transition: all .3s;
+    }
+    .subtitles-box.hidden { display: none; }
+
+    .sub-step-indicator {
+      display: flex;
+      gap: 4px;
+      margin-bottom: 10px;
+    }
+    .sub-pip {
+      height: 3px;
+      border-radius: 2px;
+      background: rgba(128,128,160,.3);
+      flex: 1;
+      transition: background .4s;
+    }
+    .sub-pip.active { background: var(--accent); }
+    .sub-pip.done   { background: rgba(128,128,160,.7); }
+
+    .sub-text {
+      font-size: 13px;
+      color: var(--paper);
+      line-height: 1.5;
+      min-height: 40px;
+    }
+
+    /* ===== ACCESSIBILITY PANEL ===== */
+    .accessibility-section {
+      padding: 20px;
+    }
+
+    .toggle-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      margin-bottom: 14px;
+    }
+    .toggle-label { font-size: 13px; font-weight: 500; }
+    .toggle-desc  { font-size: 11px; color: var(--muted); margin-top: 1px; }
+
+    .toggle-switch {
+      position: relative;
+      width: 40px; height: 22px;
+      cursor: pointer;
+      flex-shrink: 0;
+    }
+    .toggle-switch input { opacity: 0; width: 0; height: 0; }
+    .toggle-track {
+      position: absolute;
+      inset: 0;
+      background: var(--border);
+      border-radius: 11px;
+      transition: background .25s;
+      border: 1.5px solid rgba(128,128,160,.25);
+    }
+    html.dark .toggle-track { background: rgba(255,255,255,.15); }
+    .toggle-switch input:checked + .toggle-track { background: var(--accent); }
+    .toggle-thumb {
+      position: absolute;
+      top: 3px; left: 3px;
+      width: 16px; height: 16px;
+      background: white;
+      border-radius: 50%;
+      transition: transform .25s;
+      box-shadow: 0 1px 3px rgba(0,0,0,.2);
+    }
+    .toggle-switch input:checked ~ .toggle-thumb { transform: translateX(18px); }
+
+    .voice-row {
+      display: flex;
+      gap: 8px;
+      margin-top: 10px;
+    }
+    .voice-sel {
+      flex: 1;
+      padding: 8px 10px;
+      border-radius: 8px;
+      border: 1.5px solid var(--border);
+      font-family: var(--font-body);
+      font-size: 12px;
+      background: var(--card-bg);
+      color: var(--ink);
+      cursor: pointer;
+    }
+    .btn-test {
+      padding: 8px 12px;
+      border-radius: 8px;
+      border: 1.5px solid var(--border);
+      background: var(--card-bg);
+      font-size: 12px;
+      cursor: pointer;
+      font-family: var(--font-body);
+      color: var(--ink);
+      transition: all .15s;
+      white-space: nowrap;
+    }
+    .btn-test:hover { border-color: var(--accent2); color: var(--accent2); }
+
+    /* ===== RATE CONTROL ===== */
+    .rate-control { margin-top: 10px; }
+    .rate-label { font-size: 11px; color: var(--muted); margin-bottom: 4px; display: flex; justify-content: space-between; }
+    .rate-slider {
+      width: 100%;
+      accent-color: var(--accent);
+      cursor: pointer;
+    }
+
+    /* ===== PROGRESS BAR ===== */
+    .progress-section { padding: 20px; }
+    .progress-header {
+      display: flex;
+      justify-content: space-between;
+      font-size: 11px;
+      color: var(--muted);
+      margin-bottom: 8px;
+    }
+    .progress-bar-bg {
+      height: 6px;
+      background: var(--cream);
+      border-radius: 3px;
+      overflow: hidden;
+    }
+    .progress-bar-fill {
+      height: 100%;
+      background: linear-gradient(90deg, var(--accent2), #40916c);
+      border-radius: 3px;
+      transition: width .6s cubic-bezier(.34,1.56,.64,1);
+      width: 0%;
+    }
+
+    /* ===== ERROR MESSAGE ===== */
+    .error-msg {
+      background: rgba(193,18,31,.08);
+      border: 1px solid rgba(193,18,31,.2);
+      color: var(--wrong);
+      padding: 10px 14px;
+      border-radius: 8px;
+      font-size: 13px;
+      margin: 0 24px 12px;
+      display: none;
+    }
+    .error-msg.visible { display: block; }
+
+    /* ===== RESPONSIVE ===== */
+    @media (max-width: 1024px) {
+      .main-layout {
+        grid-template-columns: 260px 1fr;
+        grid-template-rows: 1fr auto;
+      }
+      .sidebar-right {
+        grid-column: 1 / -1;
+        border-left: none;
+        border-top: 1px solid var(--border);
+        flex-direction: row;
+        flex-wrap: wrap;
+        max-height: 220px;
+        overflow-y: auto;
+      }
+      .sidebar-right > * { min-width: 240px; flex: 1; }
+    }
+
+    @media (max-width: 700px) {
+      .site-header { padding: 14px 16px; }
+      .main-layout {
+        grid-template-columns: 1fr;
+        height: auto;
+        overflow: visible;
+      }
+      .sidebar-left { border-right: none; border-bottom: 1px solid var(--border); max-height: 200px; }
+      .sidebar-right { max-height: none; }
+      .center-panel { min-height: 80vw; }
+    }
+
+    /* ===== ANIMATIONS ===== */
+    @keyframes slideIn {
+      from { opacity: 0; transform: translateY(6px); }
+      to   { opacity: 1; transform: translateY(0); }
+    }
+    .animate-in { animation: slideIn .3s ease forwards; }
+
+    /* ===== SPINNER ===== */
+    .spinner {
+      display: inline-block;
+      width: 14px; height: 14px;
+      border: 2px solid rgba(255,255,255,.3);
+      border-top-color: white;
+      border-radius: 50%;
+      animation: spin .7s linear infinite;
+      flex-shrink: 0;
+    }
+    .spinner.dark {
+      border-color: rgba(15,14,23,.15);
+      border-top-color: var(--ink);
+    }
+    @keyframes spin { to { transform: rotate(360deg); } }
+
+    /* ===== CELEBRATING ===== */
+    @keyframes celebrate {
+      0%  { transform: scale(1); }
+      30% { transform: scale(1.15); }
+      60% { transform: scale(.95); }
+      100%{ transform: scale(1); }
+    }
+    .celebrating { animation: celebrate .5s ease; }
+  </style>
+</head>
+<body>
+
+  <!-- ===== HEADER ===== -->
+  <header class="site-header">
+    <div class="logo">
+      🤟 Sign<span class="logo-dot">Learn</span>
+      <span class="logo-badge">Beta</span>
+    </div>
+    <div class="header-status">
+      <div class="status-dot loading" id="statusDot"></div>
+      <span id="statusText">Cargando…</span>
+    </div>
+  </header>
+
+  <!-- ===== MAIN LAYOUT ===== -->
+  <main class="main-layout">
+
+    <!-- ── SIDEBAR LEFT: Library ── -->
+    <aside class="sidebar-left">
+      <div class="sidebar-section">
+        <div class="sidebar-label">Biblioteca de señas</div>
+        <!-- Progress -->
+        <div class="progress-bar-bg">
+          <div class="progress-bar-fill" id="progressFill"></div>
+        </div>
+        <div class="progress-header" style="margin-top:6px;">
+          <span id="progressText">0 / 6 completadas</span>
+        </div>
+      </div>
+      <div class="sign-grid" id="signGrid" role="list" aria-label="Señas disponibles"></div>
+    </aside>
+
+    <!-- ── CENTER: Lesson + Camera ── -->
+    <section class="center-panel">
+
+      <!-- Lesson header -->
+      <div class="lesson-header">
+        <div class="lesson-meta">
+          <div class="lesson-number" id="lessonNumber">Lección 1 de 6</div>
+          <h2 class="lesson-title" id="lessonTitle">Pulgar Arriba</h2>
+        </div>
+        <div class="lesson-nav">
+          <button class="nav-btn" id="prevBtn" aria-label="Lección anterior" title="Anterior">◀</button>
+          <button class="nav-btn" id="nextBtn" aria-label="Lección siguiente" title="Siguiente">▶</button>
+        </div>
+      </div>
+
+      <!-- Error -->
+      <div class="error-msg" id="errorMsg" role="alert"></div>
+
+      <!-- Video -->
+      <div class="video-wrapper">
+        <div class="video-frame" id="videoFrame">
+          <video id="webcam" autoplay playsinline muted aria-label="Vista de cámara"></video>
+          <canvas id="outputCanvas" aria-hidden="true"></canvas>
+
+          <div class="video-placeholder" id="videoPlaceholder">
+            <div class="video-placeholder-icon">📷</div>
+            <div class="video-placeholder-text">Inicia la cámara para comenzar a practicar</div>
+          </div>
+
+          <!-- Accuracy overlay -->
+          <div class="accuracy-overlay" id="accuracyOverlay" style="display:none;" aria-live="polite">
+            <div class="accuracy-value" id="accuracyValue">—</div>
+            <div class="accuracy-label">precisión</div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Feedback -->
+      <div class="feedback-bar" id="feedbackBar" aria-live="polite" aria-atomic="true">
+        <span class="feedback-icon" id="feedbackIcon">💡</span>
+        <span class="feedback-text info" id="feedbackText">Selecciona una seña y activa la cámara para empezar</span>
+      </div>
+
+      <!-- Camera controls -->
+      <div class="camera-controls">
+        <button class="btn-primary" id="startBtn" disabled>
+          <span class="spinner dark" id="loadingSpinner"></span>
+          Iniciar cámara
+        </button>
+        <button class="btn-danger" id="stopBtn" disabled>⏹ Detener</button>
+      </div>
+    </section>
+
+    <!-- ── SIDEBAR RIGHT: Info + Accessibility ── -->
+    <aside class="sidebar-right">
+
+      <!-- Explanation -->
+      <div class="explanation-section sidebar-section">
+        <div class="sidebar-label">📖 Descripción</div>
+        <p class="explanation-text" id="explanationText">
+          Cargando explicación…
+        </p>
+      </div>
+
+      <!-- Step tracker -->
+      <div class="steps-section sidebar-section">
+        <div class="sidebar-label">🎯 Pasos</div>
+        <div class="step-list" id="stepList" aria-label="Pasos de la seña"></div>
+      </div>
+
+      <!-- Subtitles -->
+      <div class="subtitles-section sidebar-section">
+        <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:10px;">
+          <div class="sidebar-label" style="margin:0;">📝 Subtítulos</div>
+          <label class="toggle-switch" aria-label="Activar subtítulos">
+            <input type="checkbox" id="subtitlesToggle">
+            <div class="toggle-track"></div>
+            <div class="toggle-thumb"></div>
+          </label>
+        </div>
+        <div class="subtitles-box hidden" id="subtitlesBox">
+          <div class="sub-step-indicator" id="subPips"></div>
+          <div class="sub-text" id="subText">—</div>
+        </div>
+      </div>
+
+      <!-- Accessibility -->
+      <div class="accessibility-section sidebar-section">
+        <div class="sidebar-label">♿ Accesibilidad</div>
+
+        <!-- Audio toggle -->
+        <div class="toggle-row">
+          <div>
+            <div class="toggle-label">🔊 Audio / Lectura en voz alta</div>
+            <div class="toggle-desc">Instrucciones habladas automáticas</div>
+          </div>
+          <label class="toggle-switch" aria-label="Activar audio">
+            <input type="checkbox" id="audioToggle">
+            <div class="toggle-track"></div>
+            <div class="toggle-thumb"></div>
+          </label>
+        </div>
+
+        <!-- Voice selector -->
+        <div class="voice-row">
+          <select class="voice-sel" id="voiceSelect" aria-label="Seleccionar voz">
+            <option value="es-ES">🇪🇸 Español (España)</option>
+            <option value="es-MX">🇲🇽 Español (México)</option>
+            <option value="es-AR">🇦🇷 Español (Argentina)</option>
+            <option value="es-CO">🇨🇴 Español (Colombia)</option>
+          </select>
+          <button class="btn-test" id="testVoiceBtn" aria-label="Probar voz">🔊 Probar</button>
+        </div>
+
+        <!-- Speech rate -->
+        <div class="rate-control" style="margin-top:14px;">
+          <div class="rate-label">
+            <span>Velocidad de voz</span>
+            <span id="rateDisplay">1.0×</span>
+          </div>
+          <input type="range" class="rate-slider" id="rateSlider"
+            min="0.5" max="1.8" step="0.1" value="1.0"
+            aria-label="Velocidad de voz" aria-valuemin="0.5" aria-valuemax="1.8" aria-valuenow="1.0">
+        </div>
+
+        <!-- High contrast toggle -->
+        <div class="toggle-row" style="margin-top:14px;margin-bottom:0;">
+          <div>
+            <div class="toggle-label">🌙 Modo oscuro</div>
+            <div class="toggle-desc">Tema oscuro completo</div>
+          </div>
+          <label class="toggle-switch" aria-label="Activar alto contraste">
+            <input type="checkbox" id="contrastToggle">
+            <div class="toggle-track"></div>
+            <div class="toggle-thumb"></div>
+          </label>
+        </div>
+      </div>
+
+    </aside>
+  </main>
+
+<script>
+// ===================================================
+//  SIGN LEARN — Script principal (mejorado)
+// ===================================================
+
+// ── CDNs (sin versión fija, evita 404s) ──────────────
+const CDN = {
+  hands:   ['https://cdn.jsdelivr.net/npm/@mediapipe/hands/hands.js',
+             'https://unpkg.com/@mediapipe/hands/hands.js'],
+  drawing: ['https://cdn.jsdelivr.net/npm/@mediapipe/drawing_utils/drawing_utils.js',
+             'https://unpkg.com/@mediapipe/drawing_utils/drawing_utils.js'],
+  camera:  ['https://cdn.jsdelivr.net/npm/@mediapipe/camera_utils/camera_utils.js',
+             'https://unpkg.com/@mediapipe/camera_utils/camera_utils.js']
+};
+
+// ── DOM refs ─────────────────────────────────────────
+const $  = id => document.getElementById(id);
+const video        = $('webcam');
+const canvas       = $('outputCanvas');
+const ctx          = canvas.getContext('2d');
+const statusDot    = $('statusDot');
+const statusText   = $('statusText');
+const errorMsg     = $('errorMsg');
+const startBtn     = $('startBtn');
+const stopBtn      = $('stopBtn');
+const loadingSpinner = $('loadingSpinner');
+const feedbackIcon = $('feedbackIcon');
+const feedbackText = $('feedbackText');
+const accuracyOverlay = $('accuracyOverlay');
+const accuracyValue   = $('accuracyValue');
+const signGrid     = $('signGrid');
+const lessonNumber = $('lessonNumber');
+const lessonTitle  = $('lessonTitle');
+const explanationText = $('explanationText');
+const stepList     = $('stepList');
+const subtitlesToggle = $('subtitlesToggle');
+const subtitlesBox = $('subtitlesBox');
+const subPips      = $('subPips');
+const subText      = $('subText');
+const audioToggle  = $('audioToggle');
+const voiceSelect  = $('voiceSelect');
+const testVoiceBtn = $('testVoiceBtn');
+const rateSlider   = $('rateSlider');
+const rateDisplay  = $('rateDisplay');
+const contrastToggle = $('contrastToggle');
+const progressFill = $('progressFill');
+const progressText = $('progressText');
+const videoPlaceholder = $('videoPlaceholder');
+const prevBtn      = $('prevBtn');
+const nextBtn      = $('nextBtn');
+
+// ── State ─────────────────────────────────────────────
+let handsModel     = null;
+let mpCamera       = null;
+let modelLoaded    = false;
+let cameraActive   = false;
+let selectedSign   = 'pulgar_arriba';
+let currentLesson  = 0;
+let currentStep    = 0;
+let subtitlesActive = false;
+let audioActive    = false;
+let speechRate     = 1.0;
+let completedSigns = new Set();
+let speechQueue    = [];
+let isSpeaking     = false;
+let lastFeedback   = null;
+let correctStreak  = 0;
+
+const synth = window.speechSynthesis;
+
+// ── LESSON DATA ───────────────────────────────────────
+const LESSONS = [
+  {
+    id: 'pulgar_arriba',
+    title: 'Pulgar Arriba',
+    subtitle: '(Bien / Aprobado)',
+    emoji: '👍',
+    explanation: 'Extiende el pulgar hacia arriba mientras mantienes los otros cuatro dedos cerrados en un puño. Es una de las señas más universales: comunica aprobación, acuerdo o que algo va bien.',
+    steps: [
+      'Cierra los cuatro dedos (índice, medio, anular y meñique) formando un puño.',
+      'Extiende el pulgar completamente hacia arriba.',
+      'Asegúrate de que los dedos cerrados estén bien apretados contra la palma.'
+    ],
+    audioDescription: 'Seña de pulgar arriba. Cierra el puño y extiende el pulgar hacia arriba.',
+    check: (lm) => {
+      const thumbUp   = lm[4].y < lm[3].y;
+      const othersBent = lm[8].y > lm[6].y && lm[12].y > lm[10].y &&
+                         lm[16].y > lm[14].y && lm[20].y > lm[18].y;
+      return thumbUp && othersBent;
+    }
+  },
+  {
+    id: 'victoria',
+    title: 'Paz / Victoria',
+    subtitle: '(V de Victoria)',
+    emoji: '✌️',
+    explanation: 'Extiende el dedo índice y el dedo medio formando una V, mientras mantienes el anular, meñique y pulgar doblados. Simboliza paz, victoria o el número 2.',
+    steps: [
+      'Dobla el anular, meñique y pulgar hacia la palma.',
+      'Extiende el índice y el medio hacia arriba.',
+      'Separa ligeramente ambos dedos para que la V sea visible.'
+    ],
+    audioDescription: 'Seña de paz o victoria. Extiende índice y medio formando una V.',
+    check: (lm) => {
+      return lm[8].y < lm[6].y &&   // índice arriba
+             lm[12].y < lm[10].y && // medio arriba
+             lm[16].y > lm[14].y && // anular doblado
+             lm[20].y > lm[18].y && // meñique doblado
+             lm[4].y > lm[3].y;     // pulgar doblado
+    }
+  },
+  {
+    id: 'palma_abierta',
+    title: 'Alto / Stop',
+    subtitle: '(Palma abierta)',
+    emoji: '✋',
+    explanation: 'Extiende todos los dedos completamente con la palma mirando hacia adelante, como si estuvieras indicando "para". Significa "alto", "espera" o "detente".',
+    steps: [
+      'Estira todos los dedos: pulgar, índice, medio, anular y meñique.',
+      'Mantén la palma de la mano orientada hacia la cámara.',
+      'Los dedos deben estar juntos y bien extendidos.'
+    ],
+    audioDescription: 'Seña de alto. Mano completamente abierta con palma hacia adelante.',
+    check: (lm) => {
+      return lm[4].y < lm[3].y &&
+             lm[8].y < lm[6].y &&
+             lm[12].y < lm[10].y &&
+             lm[16].y < lm[14].y &&
+             lm[20].y < lm[18].y;
+    }
+  },
+  {
+    id: 'punio',
+    title: 'Puño',
+    subtitle: '(Fuerza / Determinación)',
+    emoji: '✊',
+    explanation: 'Cierra todos los dedos fuertemente contra la palma de la mano. Representa fuerza, determinación o solidaridad.',
+    steps: [
+      'Dobla todos los dedos hacia la palma.',
+      'Aprieta el puño con fuerza.',
+      'El pulgar debe quedar sobre los otros dedos, no debajo.'
+    ],
+    audioDescription: 'Puño cerrado. Aprieta todos los dedos formando un puño.',
+    check: (lm) => {
+      return lm[8].y > lm[6].y &&
+             lm[12].y > lm[10].y &&
+             lm[16].y > lm[14].y &&
+             lm[20].y > lm[18].y &&
+             lm[4].y > lm[3].y;
+    }
+  },
+  {
+    id: 'ok',
+    title: 'OK / Perfecto',
+    subtitle: '(De acuerdo)',
+    emoji: '👌',
+    explanation: 'Forma un círculo uniendo la punta del pulgar con la punta del índice, mientras extiendes los otros tres dedos. Significa "perfecto", "de acuerdo" o "todo bien".',
+    steps: [
+      'Toca la punta del pulgar con la punta del índice, formando un círculo.',
+      'Extiende el medio, anular y meñique hacia arriba.',
+      'Asegúrate de que el círculo sea visible y los dedos extendidos estén rectos.'
+    ],
+    audioDescription: 'Seña de OK. Forma un círculo con pulgar e índice, otros dedos extendidos.',
+    check: (lm) => {
+      const d = Math.hypot(lm[4].x - lm[8].x, lm[4].y - lm[8].y);
+      return d < 0.08 &&
+             lm[12].y < lm[10].y &&
+             lm[16].y < lm[14].y &&
+             lm[20].y < lm[18].y;
+    }
+  },
+  {
+    id: 'te_quiero',
+    title: 'Te Quiero',
+    subtitle: '(I Love You — ASL)',
+    emoji: '🤟',
+    explanation: 'Extiende el pulgar, el índice y el meñique mientras mantienes el medio y el anular doblados. Es la seña del lenguaje de señas americano (ASL) para "I Love You" y ha sido adoptada globalmente.',
+    steps: [
+      'Dobla el dedo medio y el anular hacia la palma.',
+      'Extiende el pulgar, el índice y el meñique.',
+      'Orienta la palma hacia adelante para que la seña sea clara.'
+    ],
+    audioDescription: 'Te quiero. Extiende pulgar, índice y meñique, dobla los otros dos dedos.',
+    check: (lm) => {
+      return lm[4].y < lm[3].y &&    // pulgar arriba
+             lm[8].y < lm[6].y &&    // índice arriba
+             lm[12].y > lm[10].y &&  // medio doblado
+             lm[16].y > lm[14].y &&  // anular doblado
+             lm[20].y < lm[18].y;    // meñique arriba
+    }
+  }
+];
+
+// ── UTILITIES ─────────────────────────────────────────
+
+function loadScript(url) {
+  return new Promise((res, rej) => {
+    const s = document.createElement('script');
+    s.src = url;
+    s.onload = res;
+    s.onerror = () => rej(new Error(`Failed: ${url}`));
+    document.head.appendChild(s);
+  });
+}
+
+async function loadWithFallback(urls, name) {
+  for (const url of urls) {
+    try {
+      await loadScript(url);
+      console.log(`✅ ${name} loaded`);
+      return true;
+    } catch (e) {
+      console.warn(`⚠️ ${name} failed from ${url}`);
+    }
+  }
+  throw new Error(`Could not load ${name}`);
+}
+
+function setStatus(type, text) {
+  statusDot.className = `status-dot ${type}`;
+  statusText.textContent = text;
+}
+
+function showError(msg) {
+  errorMsg.textContent = msg;
+  errorMsg.classList.add('visible');
+  setTimeout(() => errorMsg.classList.remove('visible'), 5000);
+}
+
+// ── TTS ENGINE (con queue y cooldown) ─────────────────
+function enqueueSpeech(text, priority = false) {
+  if (!audioActive || !synth) return;
+  if (priority) {
+    synth.cancel();
+    speechQueue = [text];
+  } else {
+    // No apilar el mismo texto
+    if (speechQueue[speechQueue.length - 1] !== text) {
+      speechQueue.push(text);
+    }
+  }
+  processSpeechQueue();
+}
+
+function processSpeechQueue() {
+  if (isSpeaking || speechQueue.length === 0) return;
+  const text = speechQueue.shift();
+  const utt  = new SpeechSynthesisUtterance(text);
+  utt.lang   = voiceSelect.value;
+  utt.rate   = speechRate;
+  utt.pitch  = 1;
+  utt.volume = 1;
+
+  // Seleccionar voz correcta
+  const voices = synth.getVoices();
+  const match  = voices.find(v => v.lang.startsWith(voiceSelect.value.split('-')[0]));
+  if (match) utt.voice = match;
+
+  isSpeaking = true;
+  utt.onend = utt.onerror = () => {
+    isSpeaking = false;
+    processSpeechQueue();
+  };
+  synth.speak(utt);
+}
+
+// ── SUBTITLES ─────────────────────────────────────────
+function buildPips(total) {
+  subPips.innerHTML = '';
+  for (let i = 0; i < total; i++) {
+    const pip = document.createElement('div');
+    pip.className = 'sub-pip';
+    pip.dataset.i = i;
+    subPips.appendChild(pip);
+  }
+}
+
+function updateSubtitleStep(stepIdx) {
+  const lesson = LESSONS[currentLesson];
+  if (!lesson) return;
+  currentStep = stepIdx;
+
+  // Update pips
+  subPips.querySelectorAll('.sub-pip').forEach((p, i) => {
+    p.className = `sub-pip${i < stepIdx ? ' done' : i === stepIdx ? ' active' : ''}`;
+  });
+
+  const text = lesson.steps[stepIdx];
+  subText.textContent = text;
+  subText.classList.add('animate-in');
+  setTimeout(() => subText.classList.remove('animate-in'), 300);
+
+  // Update right-sidebar step list
+  document.querySelectorAll('.step-item').forEach((el, i) => {
+    el.classList.toggle('active', i === stepIdx);
+    el.classList.toggle('done', i < stepIdx);
+  });
+
+  if (audioActive) {
+    enqueueSpeech(text);
+  }
+}
+
+function advanceStep() {
+  const lesson = LESSONS[currentLesson];
+  if (!lesson) return;
+  const next = (currentStep + 1) % lesson.steps.length;
+  updateSubtitleStep(next);
+}
+
+// ── LESSON RENDERING ──────────────────────────────────
+function renderLesson(index) {
+  const lesson = LESSONS[index];
+  currentLesson = index;
+  selectedSign  = lesson.id;
+  currentStep   = 0;
+
+  lessonNumber.textContent = `Lección ${index + 1} de ${LESSONS.length}`;
+  lessonTitle.textContent  = lesson.title;
+  explanationText.textContent = lesson.explanation;
+
+  // Build step list
+  stepList.innerHTML = '';
+  lesson.steps.forEach((step, i) => {
+    const el = document.createElement('div');
+    el.className = 'step-item';
+    el.setAttribute('aria-label', `Paso ${i + 1}: ${step}`);
+    el.innerHTML = `<div class="step-num">${i + 1}</div><div class="step-text">${step}</div>`;
+    stepList.appendChild(el);
+  });
+
+  // Subtitles
+  buildPips(lesson.steps.length);
+  if (subtitlesActive) {
+    updateSubtitleStep(0);
+  }
+
+  // Highlight card
+  document.querySelectorAll('.sign-card').forEach(c => {
+    c.classList.toggle('active', c.dataset.id === lesson.id);
+  });
+
+  // Speak lesson name if audio active
+  if (audioActive) {
+    enqueueSpeech(`${lesson.title}. ${lesson.audioDescription}`, true);
+  }
+}
+
+// ── SIGN LIBRARY ──────────────────────────────────────
+function renderSignLibrary() {
+  signGrid.innerHTML = '';
+  LESSONS.forEach((lesson, i) => {
+    const card = document.createElement('div');
+    card.className = `sign-card${i === currentLesson ? ' active' : ''}`;
+    card.dataset.id = lesson.id;
+    card.setAttribute('role', 'listitem');
+    card.setAttribute('aria-label', lesson.title);
+    card.setAttribute('tabindex', '0');
+    card.innerHTML = `
+      <span class="emoji">${lesson.emoji}</span>
+      <div class="sign-name">${lesson.title}<br><small style="color:var(--muted);font-size:10px;">${lesson.subtitle}</small></div>
+      <div class="checkmark" aria-label="Completada">✓</div>
+    `;
+    card.onclick = () => {
+      renderLesson(i);
+      setFeedback('info', '💡', 'Imita la seña frente a la cámara');
+    };
+    card.onkeydown = e => { if (e.key === 'Enter' || e.key === ' ') card.click(); };
+    signGrid.appendChild(card);
+  });
+  updateProgress();
+}
+
+// ── PROGRESS ──────────────────────────────────────────
+function updateProgress() {
+  const pct = completedSigns.size / LESSONS.length * 100;
+  progressFill.style.width = pct + '%';
+  progressText.textContent = `${completedSigns.size} / ${LESSONS.length} completadas`;
+
+  document.querySelectorAll('.sign-card').forEach(card => {
+    card.classList.toggle('completed', completedSigns.has(card.dataset.id));
+  });
+}
+
+// ── FEEDBACK ──────────────────────────────────────────
+function setFeedback(type, icon, text) {
+  const key = type + text;
+  if (key === lastFeedback) return;  // Evitar rerender innecesario
+  lastFeedback = key;
+
+  feedbackIcon.textContent = icon;
+  feedbackText.textContent = text;
+  feedbackText.className   = `feedback-text ${type}`;
+}
+
+// ── HAND DETECTION ────────────────────────────────────
+let cooldownCorrect = false;
+let cooldownWrong   = false;
+
+function onHandResults(results) {
+  ctx.clearRect(0, 0, canvas.width, canvas.height);
+
+  if (!results.multiHandLandmarks?.length) {
+    setFeedback('info', '🤚', 'Coloca tu mano frente a la cámara');
+    accuracyValue.textContent = '—';
+    accuracyValue.className   = 'accuracy-value';
+    correctStreak = 0;
+    return;
+  }
+
+  const landmarks = results.multiHandLandmarks[0];
+  drawHand(landmarks);
+
+  const lesson    = LESSONS[currentLesson];
+  const isCorrect = lesson.check(landmarks);
+
+  if (isCorrect) {
+    accuracyValue.textContent = '✓';
+    accuracyValue.className   = 'accuracy-value correct';
+    correctStreak++;
+
+    // Only trigger on the FIRST correct frame (streak = 1)
+    if (correctStreak === 1) {
+      // Cancel any pending "wrong" speech immediately
+      if (cooldownWrong) {
+        synth?.cancel();
+        speechQueue = speechQueue.filter(t => t !== 'Intenta de nuevo.');
+        cooldownWrong = false;
+      }
+
+      if (!completedSigns.has(lesson.id)) {
+        completedSigns.add(lesson.id);
+        updateProgress();
+        accuracyValue.classList.add('celebrating');
+        setTimeout(() => accuracyValue.classList.remove('celebrating'), 500);
+      }
+
+      setFeedback('correct', '🎉', `¡Perfecto! Estás haciendo "${lesson.title}" correctamente.`);
+
+      // Speak correct — has its own independent cooldown
+      if (audioActive && !cooldownCorrect) {
+        cooldownCorrect = true;
+        // Cancel queue and speak immediately
+        synth?.cancel();
+        isSpeaking = false;
+        speechQueue = [];
+        enqueueSpeech('¡Correcto! Excelente.');
+        setTimeout(() => { cooldownCorrect = false; }, 4000);
+      }
+
+      // Advance subtitle step
+      if (subtitlesActive) {
+        setTimeout(() => advanceStep(), 1500);
+      }
+    }
+
+  } else {
+    // Reset streak — went back to incorrect
+    if (correctStreak > 0) {
+      correctStreak = 0;
+      cooldownCorrect = false; // allow correct speech to fire again next time
+    }
+
+    accuracyValue.textContent = '✗';
+    accuracyValue.className   = 'accuracy-value wrong';
+    setFeedback('wrong', '🤔', `Sigue intentando: ${lesson.steps[currentStep] || lesson.steps[0]}`);
+
+    if (audioActive && !cooldownWrong && !cooldownCorrect) {
+      cooldownWrong = true;
+      enqueueSpeech('Intenta de nuevo.');
+      setTimeout(() => { cooldownWrong = false; }, 5000);
+    }
+  }
+}
+
+// ── DRAW HAND ─────────────────────────────────────────
+function drawHand(lm) {
+  const W = canvas.width, H = canvas.height;
+
+  const connections = [
+    [0,1],[1,2],[2,3],[3,4],
+    [0,5],[5,6],[6,7],[7,8],
+    [0,9],[9,10],[10,11],[11,12],
+    [0,13],[13,14],[14,15],[15,16],
+    [0,17],[17,18],[18,19],[19,20],
+    [5,9],[9,13],[13,17]
+  ];
+
+  // Draw lines
+  ctx.strokeStyle = 'rgba(255,255,255,0.7)';
+  ctx.lineWidth   = 2;
+  ctx.beginPath();
+  connections.forEach(([a, b]) => {
+    ctx.moveTo(lm[a].x * W, lm[a].y * H);
+    ctx.lineTo(lm[b].x * W, lm[b].y * H);
+  });
+  ctx.stroke();
+
+  // Draw joints
+  lm.forEach((pt, i) => {
+    const x = pt.x * W, y = pt.y * H;
+    const isTip = [4, 8, 12, 16, 20].includes(i);
+
+    ctx.beginPath();
+    ctx.arc(x, y, isTip ? 7 : 5, 0, Math.PI * 2);
+    ctx.fillStyle = isTip ? '#ff5c35' : 'rgba(255,255,255,0.85)';
+    ctx.fill();
+    ctx.strokeStyle = 'rgba(0,0,0,0.5)';
+    ctx.lineWidth = 1;
+    ctx.stroke();
+  });
+}
+
+// ── CAMERA ────────────────────────────────────────────
+async function startCamera() {
+  try {
+    setStatus('loading', 'Iniciando cámara…');
+    startBtn.disabled = true;
+    loadingSpinner.style.display = 'inline-block';
+
+    const stream = await navigator.mediaDevices.getUserMedia({
+      video: { width: 640, height: 480, facingMode: 'user' }
+    });
+    video.srcObject = stream;
+    await video.play();
+
+    canvas.width  = video.videoWidth  || 640;
+    canvas.height = video.videoHeight || 480;
+    videoPlaceholder.style.display = 'none';
+    accuracyOverlay.style.display  = 'flex';
+    cameraActive = true;
+
+    stopBtn.disabled = false;
+    loadingSpinner.style.display = 'none';
+    setStatus('active', 'Cámara activa');
+    setFeedback('info', '💡', 'Coloca tu mano frente a la cámara');
+
+    if (audioActive) enqueueSpeech('Cámara activada. Muestra tu mano.', true);
+
+    if (modelLoaded && handsModel) {
+      if (typeof Camera !== 'undefined') {
+        mpCamera = new Camera(video, {
+          onFrame: async () => { await handsModel.send({ image: video }); },
+          width: 640, height: 480
+        });
+        mpCamera.start();
+      } else {
+        const loop = () => {
+          if (cameraActive && video.readyState === video.HAVE_ENOUGH_DATA) {
+            handsModel.send({ image: video });
+          }
+          if (cameraActive) requestAnimationFrame(loop);
+        };
+        requestAnimationFrame(loop);
+      }
+    } else {
+      setFeedback('info', '⚠️', 'Detección no disponible — modo básico sin puntos');
+    }
+  } catch (err) {
+    loadingSpinner.style.display = 'none';
+    startBtn.disabled = false;
+    setStatus('error', 'Error de cámara');
+    showError(`No se pudo acceder a la cámara: ${err.message}`);
+    if (audioActive) enqueueSpeech('Error al acceder a la cámara.', true);
+  }
+}
+
+function stopCamera() {
+  cameraActive = false;
+  if (mpCamera) { mpCamera.stop(); mpCamera = null; }
+  if (video.srcObject) {
+    video.srcObject.getTracks().forEach(t => t.stop());
+    video.srcObject = null;
+  }
+  ctx.clearRect(0, 0, canvas.width, canvas.height);
+  videoPlaceholder.style.display = 'flex';
+  accuracyOverlay.style.display  = 'none';
+  startBtn.disabled = false;
+  stopBtn.disabled  = true;
+  setStatus('ready', 'Modelo listo');
+  setFeedback('info', '💡', 'Activa la cámara para continuar');
+  if (audioActive) enqueueSpeech('Cámara detenida.', true);
+}
+
+// ── INIT ─────────────────────────────────────────────
+async function initializeApp() {
+  renderSignLibrary();
+  renderLesson(0);
+  setFeedback('info', '💡', 'Selecciona una seña y activa la cámara para empezar');
+
+  // Load MediaPipe scripts
+  setStatus('loading', 'Cargando detector de manos…');
+  try {
+    await loadWithFallback(CDN.hands,   'Hands');
+    await loadWithFallback(CDN.drawing, 'Drawing Utils');
+    await loadWithFallback(CDN.camera,  'Camera Utils');
+  } catch (e) {
+    console.warn('MediaPipe partially unavailable:', e.message);
+  }
+
+  // Init Hands model
+  if (typeof Hands !== 'undefined') {
+    try {
+      handsModel = new Hands({
+        locateFile: f => `https://cdn.jsdelivr.net/npm/@mediapipe/hands/${f}`
+      });
+      handsModel.setOptions({
+        maxNumHands:             1,
+        modelComplexity:         1,
+        minDetectionConfidence:  0.6,
+        minTrackingConfidence:   0.5
+      });
+      handsModel.onResults(onHandResults);
+      modelLoaded = true;
+      setStatus('ready', 'Listo para empezar');
+      startBtn.disabled = false;
+    } catch (err) {
+      console.error('Hands init error:', err);
+      setStatus('error', 'Modo básico (sin detección)');
+      startBtn.disabled = false;
+    }
+  } else {
+    setStatus('error', 'Modo básico (sin detección)');
+    startBtn.disabled = false;
+  }
+
+  // Remove loading spinner from button once ready
+  loadingSpinner.style.display = 'none';
+
+  // Preload TTS voices
+  if (synth) { synth.getVoices(); synth.addEventListener('voiceschanged', () => synth.getVoices()); }
+}
+
+// ── EVENT LISTENERS ───────────────────────────────────
+startBtn.onclick = startCamera;
+stopBtn.onclick  = stopCamera;
+prevBtn.onclick  = () => { renderLesson((currentLesson - 1 + LESSONS.length) % LESSONS.length); };
+nextBtn.onclick  = () => { renderLesson((currentLesson + 1) % LESSONS.length); };
+
+subtitlesToggle.addEventListener('change', () => {
+  subtitlesActive = subtitlesToggle.checked;
+  subtitlesBox.classList.toggle('hidden', !subtitlesActive);
+  if (subtitlesActive) {
+    updateSubtitleStep(0);
+    if (audioActive) enqueueSpeech('Subtítulos activados.', true);
+  }
+});
+
+audioToggle.addEventListener('change', () => {
+  audioActive = audioToggle.checked;
+  if (audioActive) {
+    enqueueSpeech('Audio activado. Bienvenido a Sign Learn.', true);
+  } else {
+    synth?.cancel();
+    speechQueue = [];
+  }
+});
+
+testVoiceBtn.onclick = () => {
+  const lesson = LESSONS[currentLesson];
+  synth?.cancel();
+  speechQueue = [];
+  enqueueSpeech(`Prueba de voz. ${lesson.audioDescription}`, true);
+};
+
+rateSlider.addEventListener('input', () => {
+  speechRate = parseFloat(rateSlider.value);
+  rateDisplay.textContent = speechRate.toFixed(1) + '×';
+  rateSlider.setAttribute('aria-valuenow', speechRate);
+});
+
+voiceSelect.addEventListener('change', () => {
+  if (audioActive) enqueueSpeech('Voz cambiada.', true);
+});
+
+contrastToggle.addEventListener('change', () => {
+  const isDark = contrastToggle.checked;
+  document.documentElement.classList.toggle('dark', isDark);
+
+  // Also fix the nav-btn and a few elements that have inline bg not covered by vars
+  document.querySelectorAll('.nav-btn').forEach(el => {
+    el.style.background = isDark ? 'var(--card-bg)' : '';
+  });
+
+  if (audioActive) enqueueSpeech(isDark ? 'Modo oscuro activado.' : 'Modo claro activado.', true);
+});
+
+// Keyboard navigation
+document.addEventListener('keydown', e => {
+  if (e.key === 'ArrowRight') nextBtn.click();
+  if (e.key === 'ArrowLeft')  prevBtn.click();
+});
+
+// ── START ─────────────────────────────────────────────
+window.addEventListener('load', () => {
+  if (!window.speechSynthesis) {
+    audioToggle.disabled   = true;
+    testVoiceBtn.disabled  = true;
+    rateSlider.disabled    = true;
+  }
+  initializeApp();
+});
+</script>
+</body>
+</html>
